@@ -106,7 +106,13 @@ export async function getParsedDatasetCache(path, region, dataset, entryName, op
   const startedAt = nowMs();
   const database = await openArchiveCacheDatabase();
   if (!database) {
-    recordCacheTiming(options, "Cache dati parsati", startedAt, { source: "IndexedDB", hit: false });
+    recordCacheTiming(options, "Cache dati parsati", startedAt, {
+      source: "IndexedDB",
+      hit: false,
+      path,
+      entry: entryName,
+      reason: dataset + " · database non disponibile"
+    });
     return null;
   }
 
@@ -138,7 +144,10 @@ export async function getParsedDatasetCache(path, region, dataset, entryName, op
   recordCacheTiming(options, "Cache dati parsati", startedAt, {
     source: "IndexedDB",
     hit: Boolean(valid),
-    records: valid ? entry.dataset.records.length : 0
+    records: valid ? entry.dataset.records.length : 0,
+    path,
+    entry: entryName,
+    reason: dataset + (valid ? " · dataset parsato disponibile" : " · dataset parsato assente o non valido")
   });
   return valid ? entry.dataset : null;
 }
