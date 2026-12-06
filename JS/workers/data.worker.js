@@ -191,13 +191,15 @@ async function dispatch(type, payload = {}) {
       const countStartedAt = nowMs();
       store.suggestionCache.clear();
       const indexStartedAt = nowMs();
-      const additional2021Only = payload.options?.loadGeneral === false
+      const additionalExtrasOnly = payload.options?.loadGeneral === false
         && payload.options?.loadPi1g === false
-        && payload.options?.loadExtras?.length === 1
-        && payload.options.loadExtras[0] === "fixedSurvey2021"
+        && Array.isArray(payload.options?.loadExtras)
+        && payload.options.loadExtras.length > 0
         && store.cityIndex instanceof Map;
-      if (additional2021Only) {
-        addCityIndexRecords(store.cityIndex, store.automatic.extra.fixedSurvey2021 || [], "fixedSurvey2021");
+      if (additionalExtrasOnly) {
+        for (const key of payload.options.loadExtras) {
+          addCityIndexRecords(store.cityIndex, store.automatic.extra[key] || [], key);
+        }
       } else {
         rebuildCityIndex();
       }

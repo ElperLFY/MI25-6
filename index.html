@@ -61,6 +61,13 @@
           <p class="mode-help" id="mode-help">Scegli uno strumento. Per capire a cosa serve, apri la descrizione.</p>
           <div class="deferred-dataset-control">
             <div class="deferred-dataset-copy">
+              <strong>Dati di prossimità 2025</strong>
+              <p id="load-proximity-datasets-status" class="hint">Archivi opzionali: vengono caricati solo quando ti servono, così la ricerca iniziale è più rapida.</p>
+            </div>
+            <button type="button" class="button button-secondary" id="load-proximity-datasets" disabled>Carica dati di prossimità</button>
+          </div>
+          <div class="deferred-dataset-control">
+            <div class="deferred-dataset-copy">
               <strong>Mappatura reti fisse 2021</strong>
               <p id="load-2021-dataset-status" class="hint">Archivio storico più pesante: aggiungilo alla ricerca solo quando ti serve.</p>
             </div>
@@ -74,6 +81,7 @@
                 <button type="button" class="description-tab" id="description-tab-csv" role="tab" aria-selected="true" aria-controls="description-panel-csv" data-description-tab="csv-reader">CSV Reader</button>
                 <button type="button" class="description-tab" id="description-tab-legacy" role="tab" aria-selected="false" aria-controls="description-panel-legacy" data-description-tab="legacy" tabindex="-1">Legacy Mode</button>
                 <button type="button" class="description-tab" id="description-tab-cache" role="tab" aria-selected="false" aria-controls="description-panel-cache" data-description-tab="cache" tabindex="-1">Aggiorna archivi</button>
+                <button type="button" class="description-tab" id="description-tab-proximity" role="tab" aria-selected="false" aria-controls="description-panel-proximity" data-description-tab="proximity" tabindex="-1">Prossimità</button>
                 <button type="button" class="description-tab" id="description-tab-2021" role="tab" aria-selected="false" aria-controls="description-panel-2021" data-description-tab="fixed-survey-2021" tabindex="-1">Mappatura 2021</button>
               </div>
               <div class="description-panel" id="description-panel-csv" role="tabpanel" aria-labelledby="description-tab-csv" data-description-panel="csv-reader">
@@ -84,6 +92,9 @@
               </div>
               <div class="description-panel" id="description-panel-cache" role="tabpanel" aria-labelledby="description-tab-cache" data-description-panel="cache" hidden>
                 <p><strong>Aggiorna archivi</strong> elimina le copie locali dei dati automatici gestite da MI25-6. Se hai scelto una Regione, il sito scarica di nuovo gli archivi attualmente pubblicati per quella Regione, i file che hai caricato manualmente non vengono toccati. Non è in grado di eliminare la cache generale del browser né i dati del servizio Legacy.</p>
+              </div>
+              <div class="description-panel" id="description-panel-proximity" role="tabpanel" aria-labelledby="description-tab-proximity" data-description-panel="proximity" hidden>
+                <p><strong>Dati di prossimità 2025</strong> contiene due archivi aggiuntivi: la verifica dei civici di prossimità 2024 e la consultazione pubblica 2025. Non sono necessari per la ricerca ordinaria e vengono caricati soltanto quando premi «Carica dati di prossimità». In questo modo la ricerca generale può diventare pronta più rapidamente; una volta caricati, i record partecipano alle ricerche successive.</p>
               </div>
               <div class="description-panel" id="description-panel-2021" role="tabpanel" aria-labelledby="description-tab-2021" data-description-panel="fixed-survey-2021" hidden>
                 <p><strong>Mappatura reti fisse 2021</strong> aggiunge alla ricerca i dati storici della sola Regione selezionata. Il file viene scaricato soltanto quando ci clicchi sopra, e anche perché è inutile data la presenza di "Legacy". Quando il civico è presente, nella scheda del risultato puoi trovare operatore, tecnologia, anno di copertura e velocità indicati dalla fonte. È indipendente da Legacy.</p>
@@ -325,7 +336,7 @@
           <h3 id="faq-data-title">Dati e aggiornamenti</h3>
   <details>
             <summary>Come vengono caricati i dati della mia Regione?</summary>
-            <p>Selezionando una Regione vengono caricati la mappatura generale 2025, l’Allegato A PI1G (quando contiene record per quella Regione) e i due archivi di prossimità. La mappatura 2021 è più pesante e viene aggiunta soltanto quando premi «Carica mappatura 2021» nelle Opzioni Avanzate.</p>
+            <p>Selezionando una Regione vengono caricati la mappatura generale 2025 e l’Allegato A PI1G (quando contiene record per quella Regione). I due archivi di prossimità e la mappatura 2021 sono opzionali: vengono aggiunti alla ricerca soltanto quando premi il rispettivo pulsante nelle Opzioni Avanzate. Così la ricerca ordinaria può essere pronta senza attendere la decompressione e l’elaborazione degli archivi aggiuntivi.</p>
             <p>Gli archivi automatici sono memorizzati localmente per ridurre download e parsing ripetuti. Quando cambia la versione dichiarata nel manifest dei dataset, MI25-6 usa una nuova chiave di cache e recupera l’archivio aggiornato; non è necessario attendere i 30 giorni né premere «Aggiorna archivi». I dettagli tecnici sono descritti nel Tutorial.</p>
           </details>
   <details>

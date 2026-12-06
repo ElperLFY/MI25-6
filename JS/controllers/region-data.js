@@ -5,6 +5,8 @@ export function createRegionDataController({
   scheduleSuggestions, renderCsvReaderPage, loadCsvReaderDataset
 }) {
 let diagnosticsAvailable = false;
+const PROXIMITY_DATASET_KEYS = Object.freeze(["proximity2025", "privateProximity2025"]);
+let proximityLoadError = "";
 
 function renderLoadDiagnostics(diagnostics) {
   const details = $("load-diagnostics");
@@ -96,7 +98,7 @@ function setDeveloperMode(enabled) {
   }
 }
 
-function syncDeferredDatasetControl() {
+function syncDeferred2021Control() {
   const button = $("load-2021-dataset");
   const status = $("load-2021-dataset-status");
   if (!button || !status) return;
@@ -130,6 +132,47 @@ function syncDeferredDatasetControl() {
     button.textContent = "Carica mappatura 2021";
     status.textContent = "Archivio opzionale: caricalo soltanto quando ti serve.";
   }
+}
+
+function syncDeferredProximityControl() {
+  const button = $("load-proximity-datasets");
+  const status = $("load-proximity-datasets-status");
+  if (!button || !status) return;
+
+  const region = $("region").value.trim();
+  const complete = PROXIMITY_DATASET_KEYS.every((key) =>
+    state.manualExtras.has(key) || state.checkedExtras.has(key)
+  );
+  const loadedCount = PROXIMITY_DATASET_KEYS.filter((key) =>
+    state.manualExtras.has(key) || state.checkedExtras.has(key)
+  ).length;
+
+  if (!region) {
+    button.disabled = true;
+    button.textContent = "Carica dati di prossimità";
+    status.textContent = "Seleziona prima una Regione.";
+  } else if (state.loadedRegion !== region) {
+    button.disabled = true;
+    button.textContent = "Carica dati di prossimità";
+    status.textContent = "Attendi che la mappatura generale sia pronta.";
+  } else if (complete) {
+    button.disabled = true;
+    button.textContent = "Dati di prossimità caricati";
+    status.textContent = "Gli archivi di prossimità disponibili sono già inclusi nella ricerca.";
+  } else {
+    button.disabled = false;
+    button.textContent = loadedCount ? "Completa caricamento prossimità" : "Carica dati di prossimità";
+    status.textContent = loadedCount
+      ? "Un archivio è già presente. Puoi caricare l’altro senza ripetere il primo."
+      : "Archivi opzionali: vengono caricati solo quando ti servono.";
+  }
+
+  if (proximityLoadError) status.textContent += " " + proximityLoadError;
+}
+
+function syncDeferredDatasetControl() {
+  syncDeferred2021Control();
+  syncDeferredProximityControl();
 }
 
 // Deliberately accepts no dataset key: this loader is bound to the 2021 button.
@@ -191,6 +234,71 @@ async function loadAdditionalDataset() {
   }
 }
 
+async function loadProximityDatasets() {
+  const region = $("region").value.trim();
+  const status = $("load-proximity-datasets-status");
+  const button = $("load-proximity-datasets");
+  if (!region || state.loadedRegion !== region) {
+    if (status) status.textContent = "Scegli una Regione e attendi che la ricerca sia pronta.";
+    return;
+  }
+
+  const keys = PROXIMITY_DATASET_KEYS.filter((key) =>
+    !state.manualExtras.has(key) && !state.checkedExtras.has(key)
+  );
+  if (!keys.length) {
+    syncDeferredDatasetControl();
+    return;
+  }
+
+  const token = state.loadToken;
+  proximityLoadError = "";
+  button.disabled = true;
+  button.textContent = "Caricamento…";
+  status.textContent = "Sto caricando gli archivi di prossimità per " + region + "…";
+
+  try {
+    const loaded = await loadRegionalData(region, {
+      loadGeneral: false,
+      loadPi1g: false,
+      loadExtras: keys,
+      collectTimings: true
+    });
+    if (token !== state.loadToken || $("region").value.trim() !== region) return;
+
+    const errors = [];
+    for (const key of keys) {
+      state.extraCounts[key] = loaded.counts.extra[key] || 0;
+      state.extraAvailability[key] = loaded.counts.extraAvailable[key] === true;
+      if (loaded.extraErrors?.[key]) {
+        errors.push(DATASET_DEFINITIONS[key].label + ": " + loaded.extraErrors[key]);
+      } else {
+        state.checkedExtras.add(key);
+      }
+    }
+
+    proximityLoadError = errors.length
+      ? "Errore di caricamento: " + errors.join(" · ") + ". Puoi riprovare."
+      : "";
+    setAutomaticStatus(region, state.pi1gAvailable, state.extraAvailability);
+    renderLoadDiagnostics(loaded.timings);
+    syncDeferredDatasetControl();
+
+    if (loaded.timings) {
+      const note = document.createElement("div");
+      note.className = "file-entry";
+      note.textContent = "Dati di prossimità aggiunti alla ricerca.";
+      $("data-status").appendChild(note);
+    }
+  } catch (error) {
+    if (token !== state.loadToken) return;
+    proximityLoadError = error.message || "Impossibile caricare i dati di prossimità.";
+    syncDeferredDatasetControl();
+  } finally {
+    if (token === state.loadToken) syncDeferredDatasetControl();
+  }
+}
+
 function setAutomaticStatus(region, pi1gAvailable, extraAvailable = state.extraAvailability) {
   const container = $("data-status");
   container.textContent = "";
@@ -230,7 +338,7 @@ function setAutomaticStatus(region, pi1gAvailable, extraAvailable = state.extraA
       addLine(label + " · archivio non disponibile per questa Regione");
     } else if (state.checkedExtras.has(key)) {
       addLine(label + " · " + count(records) + " record");
-    } else if (key === "fixedSurvey2021") {
+    } else if (key === "fixedSurvey2021" || PROXIMITY_DATASET_KEYS.includes(key)) {
       addLine(label + " · disponibile su richiesta");
     } else {
       addLine(label + " · non ancora caricato");
@@ -246,7 +354,10 @@ async function loadSelectedRegion() {
   state.readerLoadToken += 1;
   state.readerLoaded = false;
   state.readerPage = 0;
-  state.checkedExtras.clear();
+  if (state.loadedRegion !== region) {
+    state.checkedExtras.clear();
+    proximityLoadError = "";
+  }
   renderLoadDiagnostics(null);
   void renderCsvReaderPage();
   $("results-card").hidden = true;
@@ -289,9 +400,9 @@ async function loadSelectedRegion() {
   $("search-button").disabled = true;
   $("data-status").textContent = "Sto caricando i dati di " + region + "…";
   try {
-    const automaticExtras = EXTRA_DATASET_KEYS.filter((key) =>
-      key !== "fixedSurvey2021" && !state.manualExtras.has(key)
-    );
+    // Keep both proximity archives lazy: the base address search only needs
+    // the general map and PI1G data. They are added on explicit user request.
+    const automaticExtras = [];
     const roundTripStartedAt = globalThis.performance?.now?.() ?? Date.now();
     const loaded = await loadRegionalData(region, {
       loadGeneral: !state.manualGeneral,
@@ -308,7 +419,11 @@ async function loadSelectedRegion() {
     state.extraCounts = loaded.counts.extra;
     state.pi1gAvailable = loaded.counts.pi1gAvailable;
     state.extraAvailability = loaded.counts.extraAvailable || {};
-    for (const key of automaticExtras) state.checkedExtras.add(key);
+    for (const key of EXTRA_DATASET_KEYS) {
+      if (Object.prototype.hasOwnProperty.call(state.extraAvailability, key)) {
+        state.checkedExtras.add(key);
+      }
+    }
     state.loadedRegion = region;
     setAutomaticStatus(region, state.pi1gAvailable, state.extraAvailability);
     renderLoadDiagnostics(loaded.timings);
@@ -384,6 +499,7 @@ async function refreshAutomaticArchives() {
     setDeveloperMode,
     loadSelectedRegion,
     loadAdditionalDataset,
+    loadProximityDatasets,
     syncDeferredDatasetControl,
     refreshAutomaticArchives
   };

@@ -294,6 +294,7 @@ const setAutomaticStatus = regionData.setAutomaticStatus;
 const loadSelectedRegion = regionData.loadSelectedRegion;
 const refreshAutomaticArchives = regionData.refreshAutomaticArchives;
 const loadAdditionalDataset = regionData.loadAdditionalDataset;
+const loadProximityDatasets = regionData.loadProximityDatasets;
 const syncDeferredDatasetControl = regionData.syncDeferredDatasetControl;
 const searchController = createSearchController({
   $, state, searchRecords, cityIsKnown, parseUploadedFiles, clearManualDatasets,
@@ -331,6 +332,9 @@ function bindEvents() {
   });
   $("load-2021-dataset").addEventListener("click", () => {
     void loadAdditionalDataset();
+  });
+  $("load-proximity-datasets").addEventListener("click", () => {
+    void loadProximityDatasets();
   });
   $("refresh-data-cache").addEventListener("click", refreshAutomaticArchives);
   $("theme-toggle").addEventListener("click", () => {
