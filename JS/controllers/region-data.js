@@ -284,7 +284,7 @@ async function loadProximityDatasets() {
     renderLoadDiagnostics(loaded.timings);
     syncDeferredDatasetControl();
 
-    if (loaded.timings) {
+    if (loaded.timings && keys.some((key) => state.extraCounts[key] > 0)) {
       const note = document.createElement("div");
       note.className = "file-entry";
       note.textContent = "Dati di prossimità aggiunti alla ricerca.";
@@ -435,7 +435,7 @@ async function loadSelectedRegion() {
       warning.textContent = "Alcuni dati non sono stati caricati: " + errors.map(([key, message]) => DATASET_DEFINITIONS[key].label + " — " + message).join(" · ");
       $("data-status").appendChild(warning);
     } else {
-      $("region-hint").textContent = region + " · dataset caricati; suggerimenti e ricerca sono pronti.";
+      $("region-hint").textContent = region + " · dataset principali caricati; suggerimenti e ricerca sono pronti.";
     }
     scheduleSuggestions("province");
     syncDeferredDatasetControl();
