@@ -26,8 +26,7 @@ function reportRowProfile(options, profile, parserDurationMs, name) {
       dataset: options.datasetKey || "unknown",
       stage,
       durationMs: Math.max(0, durationMs),
-      reason: details,
-      entry: name
+      reason: name + " · " + details
     });
   };
 
