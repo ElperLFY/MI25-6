@@ -420,12 +420,13 @@ export function parseDataset(text, name = "dataset", forcedType = "", options = 
 
   const finishStartedAt = Array.isArray(options.timings) ? nowMs() : 0;
   const result = collector.finish();
+  const outputRows = result?.records?.length || result?.reader?.rowCount || 0;
   if (finishStartedAt) {
     recordTiming(options, "CSV: finalizzazione dataset", finishStartedAt, {
-      reason: (result?.records?.length || 0).toLocaleString("it-IT") + " record finalizzati"
+      reason: outputRows.toLocaleString("it-IT") + " record/righe finalizzate"
     });
     recordTiming(options, "CSV: parsing totale", totalStartedAt, {
-      reason: (result?.records?.length || 0).toLocaleString("it-IT") + " record prodotti; "
+      reason: outputRows.toLocaleString("it-IT") + " record/righe prodotte; "
         + cleanText.length.toLocaleString("it-IT") + " caratteri letti"
     });
   }
