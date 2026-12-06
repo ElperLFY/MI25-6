@@ -20,7 +20,9 @@ function reportRowProfile(options, profile, parserDurationMs, name) {
   const details = "stima campionata: " + profile.samples.toLocaleString("it-IT")
     + " campioni su " + profile.dataRows.toLocaleString("it-IT") + " righe dati; "
     + profile.records.toLocaleString("it-IT") + " record creati; "
-    + profile.filteredRows.toLocaleString("it-IT") + " righe filtrate";
+    + profile.readerRows.toLocaleString("it-IT") + " righe Reader; "
+    + profile.filteredRows.toLocaleString("it-IT") + " righe filtrate; "
+    + profile.invalidRows.toLocaleString("it-IT") + " righe non valide";
   const addEstimate = (stage, durationMs) => {
     options.timings.push({
       dataset: options.datasetKey || "unknown",
@@ -176,7 +178,7 @@ function findHeader(text, options = {}) {
     });
     if (startedAt) {
       recordTiming(options, "CSV: scansione intestazione (" + delimiter + ")", startedAt, {
-        bytes: sample.length
+        reason: "campione: " + sample.length.toLocaleString("it-IT") + " caratteri"
       });
     }
   }
@@ -394,7 +396,9 @@ export function parseDataset(text, name = "dataset", forcedType = "", options = 
   const cleanStartedAt = totalStartedAt;
   const cleanText = String(text ?? "").replace(/^\uFEFF/, "");
   if (cleanStartedAt) {
-    recordTiming(options, "CSV: pulizia testo iniziale", cleanStartedAt, { bytes: cleanText.length });
+    recordTiming(options, "CSV: pulizia testo iniziale", cleanStartedAt, {
+      reason: "testo: " + cleanText.length.toLocaleString("it-IT") + " caratteri"
+    });
   }
 
   const headerInfo = findHeader(cleanText, options);
@@ -409,7 +413,7 @@ export function parseDataset(text, name = "dataset", forcedType = "", options = 
   const parseDurationMs = parseStartedAt ? nowMs() - parseStartedAt : 0;
   if (parseStartedAt) {
     recordTiming(options, "CSV: tokenizzazione + callback righe", parseStartedAt, {
-      bytes: cleanText.length
+      reason: "testo: " + cleanText.length.toLocaleString("it-IT") + " caratteri"
     });
     reportRowProfile(options, collector.getProfile(), parseDurationMs, name);
   }
@@ -418,11 +422,11 @@ export function parseDataset(text, name = "dataset", forcedType = "", options = 
   const result = collector.finish();
   if (finishStartedAt) {
     recordTiming(options, "CSV: finalizzazione dataset", finishStartedAt, {
-      records: result?.records?.length || 0
+      reason: (result?.records?.length || 0).toLocaleString("it-IT") + " record finalizzati"
     });
     recordTiming(options, "CSV: parsing totale", totalStartedAt, {
-      records: result?.records?.length || 0,
-      bytes: cleanText.length
+      reason: (result?.records?.length || 0).toLocaleString("it-IT") + " record prodotti; "
+        + cleanText.length.toLocaleString("it-IT") + " caratteri letti"
     });
   }
   return result;
