@@ -450,6 +450,7 @@
         <ul>
           <li>La mappatura generale e PI1G vengono rese disponibili per prime; i due archivi di prossimità 2025 vengono poi caricati automaticamente in background per la Regione scelta.</li>
           <li>Le ricerche attendono il completamento della seconda fase, così i risultati includono anche i dati di prossimità senza richiedere un pulsante aggiuntivo.</li>
+          <li>Il parser automatico filtra le righe per Regione prima di creare i record, riducendo oggetti e memoria per i CSV nazionali; la cache dei dataset parsati usa una nuova versione senza invalidare gli ZIP già scaricati.</li>
           <li>L’indice dei Comuni viene aggiornato in modo incrementale per gli archivi caricati in background.</li>
         </ul>
         <p class="hint">Patch 1.3.3 · caricamento differito dei dati opzionali</p>
