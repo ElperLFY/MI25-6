@@ -152,7 +152,7 @@ function syncDeferredDatasetControl() {
   syncDeferred2021Control();
 }
 
-// Deliberately accepts no dataset key: this loader is bound to the 2021 button.// Deliberately accepts no dataset key: this loader is bound to the 2021 button.
+// This loader is dedicated to the 2021 button and accepts no dataset key.
 // It also safely ignores any MouseEvent passed by a legacy direct listener.
 async function loadAdditionalDataset() {
   const key = "fixedSurvey2021";
