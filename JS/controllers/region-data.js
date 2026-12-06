@@ -58,23 +58,18 @@ function renderLoadDiagnostics(diagnostics) {
     for (const stage of stages) {
       const item = document.createElement("li");
       const time = stage.durationMs > 0 ? " · " + formatTime(stage.durationMs) : "";
-      const detail = stage.source
-        ? " · fonte: " + stage.source
-        : stage.hit !== undefined
-          ? (stage.hit ? " · cache hit" : " · cache miss")
-          : stage.path
-            ? " · " + stage.path
-            : stage.entry
-              ? " · " + stage.entry
-              : stage.bytes !== undefined
-                ? " · " + stage.bytes.toLocaleString("it-IT") + " byte"
-                : stage.status !== undefined
-                  ? " · HTTP " + stage.status
-                  : stage.records !== undefined
-                    ? " · " + stage.records.toLocaleString("it-IT") + " record indicizzati"
-                    : stage.reason
-                      ? " · " + stage.reason
-                      : "";
+      const detailParts = [];
+      if (stage.source) detailParts.push("fonte: " + stage.source);
+      if (stage.hit !== undefined) detailParts.push(stage.hit ? "cache hit" : "cache miss");
+      if (stage.path) detailParts.push(stage.path);
+      if (stage.entry) detailParts.push(stage.entry);
+      if (stage.bytes !== undefined) detailParts.push(stage.bytes.toLocaleString("it-IT") + " byte");
+      if (stage.status !== undefined) detailParts.push("HTTP " + stage.status);
+      if (stage.records !== undefined) {
+        detailParts.push(stage.records.toLocaleString("it-IT") + " record");
+      }
+      if (stage.reason) detailParts.push(stage.reason);
+      const detail = detailParts.length ? " · " + detailParts.join(" · ") : "";
       item.textContent = stage.stage + time + detail;
       list.appendChild(item);
     }
