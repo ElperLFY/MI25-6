@@ -392,7 +392,7 @@ function makeRecord(row, originalHeaders, headers, columns, recordFieldColumns, 
 export function parseDataset(text, name = "dataset", forcedType = "", options = {}) {
   const totalStartedAt = Array.isArray(options.timings) ? nowMs() : 0;
   const cleanStartedAt = totalStartedAt;
-  const cleanText = String(text ?? "").replace(/^\\uFEFF/, "");
+  const cleanText = String(text ?? "").replace(/^\uFEFF/, "");
   if (cleanStartedAt) {
     recordTiming(options, "CSV: pulizia testo iniziale", cleanStartedAt, { bytes: cleanText.length });
   }
@@ -468,7 +468,7 @@ function createDatasetRowCollector(name, forcedType, options, headerInfo) {
 
     if (!headerFound) {
       let startedAt = Array.isArray(options.timings) ? nowMs() : 0;
-      originalHeaders = row.map((value) => String(value ?? "").replace(/^\\uFEFF/, "").trim());
+      originalHeaders = row.map((value) => String(value ?? "").replace(/^\uFEFF/, "").trim());
       headers = originalHeaders.map(headerKey);
       if (startedAt) {
         recordTiming(options, "CSV: normalizzazione intestazioni", startedAt, {
