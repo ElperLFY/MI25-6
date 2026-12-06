@@ -1,5 +1,7 @@
 export function normalise(value) {
-  return String(value ?? "")
+  const text = String(value ?? "");
+  if (!text) return "";
+  return text
     .toUpperCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
