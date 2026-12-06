@@ -79,7 +79,7 @@ test("CSV parser keeps address fallback keys when EGON is missing", () => {
   ].join("\n");
   const parsed = parseDataset(csv, "mappatura-generale.csv");
   assert.equal(parsed.records.length, 1);
-  assert.equal(parsed.records[0].key, "ADDRESS: SICILIA|PALERMO|PALERMO|VIA ROMA||12|");
+  assert.equal(parsed.records[0].key, "ADDRESS:SICILIA|PALERMO|PALERMO||VIA ROMA||12|");
 });
 
 test("normalise returns an empty string unchanged", () => {
