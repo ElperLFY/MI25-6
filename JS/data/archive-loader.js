@@ -6,7 +6,7 @@ import {
   getParsedDatasetCache,
   putParsedDatasetCache
 } from "./archive-cache.js?v=1.3.1";
-import { measureAsync, measureSync, nowMs } from "./diagnostics.js";
+import { measureAsync, measureSync, nowMs, recordTiming } from "./diagnostics.js";
 
 const DATA_MANIFEST_URL = "data/manifest.json?v=1.3.1";
 let dataManifestPromise = null;
@@ -177,12 +177,28 @@ async function readArchiveEntries(archive, name, forcedType, region, budget, dep
 
     let dataset;
     if (typeof entry.internalStream === "function") {
+      const streamStartedAt = Array.isArray(options.timings) ? nowMs() : 0;
+      const timingStartIndex = Array.isArray(options.timings) ? options.timings.length : -1;
       dataset = await measureAsync(options, "Decompressione CSV streaming", () => parseDatasetStream(
         entry.internalStream("uint8array"),
         entry.name || name,
         archiveType,
         options
       ), { entry: entry.name });
+      if (streamStartedAt && timingStartIndex >= 0) {
+        const streamDurationMs = nowMs() - streamStartedAt;
+        const parserStages = options.timings.slice(timingStartIndex).filter((stage) =>
+          stage.stage === "Decodifica CSV streaming" || stage.stage === "Parsing CSV streaming"
+        );
+        const measuredParserMs = parserStages.reduce((total, stage) =>
+          total + (Number(stage.durationMs) || 0), 0
+        );
+        const residualMs = Math.max(0, streamDurationMs - measuredParserMs);
+        recordTiming(options, "ZIP: decompressione streaming + overhead", nowMs() - residualMs, {
+          entry: entry.name,
+          reason: "residuo dopo decodifica e parsing misurati; include inflater JSZip e overhead dello stream"
+        });
+      }
     } else {
       const csvBuffer = await measureAsync(options, "Decompressione CSV", () => entry.async("arraybuffer"), { entry: entry.name });
       const content = measureSync(options, "Decodifica CSV", () => decodeBuffer(csvBuffer), { entry: entry.name });
