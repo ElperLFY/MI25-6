@@ -34,6 +34,7 @@ test("CSV parser keeps record contents and reports sampled parsing stages", () =
   assert.equal(parsed.records.length, 130);
   assert.equal(parsed.records[0].id, "10000000");
   assert.equal(parsed.records[0].city, "Palermo");
+  assert.equal(parsed.records[0].key, "EGON:10000000");
   assert.equal(parsed.records[0].extraFields[0].value, "riga-0");
 
   const stages = new Set(timings.map((item) => item.stage));
@@ -69,4 +70,20 @@ test("CSV parser reports sampled query filtering while preserving matching recor
   assert.equal(parsed.records.length, 65);
   assert.ok(timings.some((item) => item.stage === "CSV: filtro query (stima campionata)"));
   assert.ok(timings.some((item) => item.stage === "CSV: callback righe (stima)"));
+});
+
+test("CSV parser keeps address fallback keys when EGON is missing", () => {
+  const csv = [
+    "IDEGON;Regione;Provincia;Comune;Strada;Civico;Caratteristica;Nota",
+    ";Sicilia;Palermo;Palermo;Via Roma;12;A;fallback"
+  ].join("\n");
+  const parsed = parseDataset(csv, "mappatura-generale.csv");
+  assert.equal(parsed.records.length, 1);
+  assert.equal(parsed.records[0].key, "ADDRESS: SICILIA|PALERMO|PALERMO|VIA ROMA||12|");
+});
+
+test("normalise returns an empty string unchanged", () => {
+  assert.equal(normalise(""), "");
+  assert.equal(normalise(null), "");
+  assert.equal(normalise("  "), "");
 });
