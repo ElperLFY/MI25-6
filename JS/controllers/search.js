@@ -40,8 +40,12 @@ async function runSearch(event) {
   try {
     if (query.region && state.loadedRegion === $("region").value.trim()) {
       $("data-status").textContent = "Completo il caricamento dei dataset della Regione prima della ricerca…";
-      await waitForRegionalExtras();
+      const extrasReady = await waitForRegionalExtras();
       if (token !== state.searchToken) return;
+      if (extrasReady === false) {
+        $("search-error").textContent = "Il caricamento dei dati di prossimità non è riuscito. La ricerca è stata interrotta per evitare risultati incompleti; usa «Aggiorna archivi» e riprova.";
+        return;
+      }
     }
     $("data-status").textContent = "Ricerca indirizzo nel Web Worker…";
     const results = await searchRecords(query);
