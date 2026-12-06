@@ -4,6 +4,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test"
+    "test": "node --test && node --check JS/app.js && node --check JS/controllers/region-data.js && node --check JS/controllers/search.js && node --check JS/workers/data.worker.js"
   }
 }

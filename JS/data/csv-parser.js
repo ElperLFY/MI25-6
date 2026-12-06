@@ -457,6 +457,7 @@ function createDatasetRowCollector(name, forcedType, options, headerInfo) {
   let readerAllRowsMatchRegion = true;
   let readerOffset = 0;
   const requestedReaderRegion = normalise(options.readerRegion || "");
+  const requestedRegionFilter = normalise(options.regionFilter || "");
   let extraFieldIndexes = [];
   let recordFieldColumns = [];
   const records = [];
@@ -527,6 +528,17 @@ function createDatasetRowCollector(name, forcedType, options, headerInfo) {
       const matches = matchesRow(fields, columns, options.query);
       addSampleDuration(sample, "filtro query", stageStartedAt);
       if (!matches) {
+        if (profile) profile.filteredRows += 1;
+        rowIndex += 1;
+        return;
+      }
+    }
+
+    if (!options.readerMode && requestedRegionFilter && columns.region >= 0) {
+      stageStartedAt = sample ? nowMs() : 0;
+      const rowRegion = cachedNormalise(readValue(fields, columns.region));
+      addSampleDuration(sample, "filtro Regione", stageStartedAt);
+      if (rowRegion && !rowRegion.startsWith(requestedRegionFilter)) {
         if (profile) profile.filteredRows += 1;
         rowIndex += 1;
         return;

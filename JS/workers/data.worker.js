@@ -13,7 +13,7 @@ import {
   searchRecords,
   DATASET_DEFINITIONS,
   EXTRA_DATASET_KEYS
-} from "../data/index.js?v=1.3.1";
+} from "../data/index.js?v=1.3.4";
 
 const emptyExtra = () => Object.fromEntries(EXTRA_DATASET_KEYS.map((key) => [key, []]));
 const store = {
