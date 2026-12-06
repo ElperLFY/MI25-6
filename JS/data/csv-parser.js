@@ -6,6 +6,42 @@ const FIELD_HEADER_KEYS = new Set(Object.values(FIELD_ALIASES).flat());
 
 const HEADER_SCAN_LIMIT = 100;
 const HEADER_SAMPLE_SIZE = 512 * 1024;
+const ROW_PROFILE_SAMPLE_INTERVAL = 64;
+
+function addSampleDuration(sample, stage, startedAt) {
+  if (!sample) return;
+  sample[stage] = (sample[stage] || 0) + Math.max(0, nowMs() - startedAt);
+}
+
+function reportRowProfile(options, profile, parserDurationMs, name) {
+  if (!profile || !Array.isArray(options?.timings) || !profile.samples || !profile.rows) return;
+
+  const scale = profile.rows / profile.samples;
+  const details = "stima campionata: " + profile.samples.toLocaleString("it-IT")
+    + " campioni su " + profile.rows.toLocaleString("it-IT") + " righe; "
+    + profile.records.toLocaleString("it-IT") + " record creati; "
+    + profile.filteredRows.toLocaleString("it-IT") + " righe filtrate";
+  const addEstimate = (stage, durationMs) => {
+    options.timings.push({
+      dataset: options.datasetKey || "unknown",
+      stage,
+      durationMs: Math.max(0, durationMs),
+      reason: details,
+      entry: name
+    });
+  };
+
+  const estimatedCallbackMs = Math.min(
+    Math.max(0, parserDurationMs),
+    profile.callbackSampleMs * scale
+  );
+  addEstimate("CSV: callback righe (stima)", estimatedCallbackMs);
+  addEstimate("CSV: tokenizzazione (stima)", Math.max(0, parserDurationMs - estimatedCallbackMs));
+
+  for (const [stage, sampleDurationMs] of Object.entries(profile.stageTimes)) {
+    addEstimate("CSV: " + stage + " (stima campionata)", sampleDurationMs * scale);
+  }
+}
 
 function headerKey(value) {
   return String(value ?? "")
@@ -123,12 +159,13 @@ function hasIdentifierHeader(row) {
   return FIELD_ALIASES.id.some((alias) => keys.includes(alias));
 }
 
-function findHeader(text) {
+function findHeader(text, options = {}) {
   const sample = text.slice(0, Math.min(text.length, HEADER_SAMPLE_SIZE));
   let best = null;
 
   for (const delimiter of [";", "\t", ","]) {
     let rowIndex = 0;
+    const startedAt = Array.isArray(options.timings) ? nowMs() : 0;
     parseDelimitedRows(sample, delimiter, (row) => {
       if (hasIdentifierHeader(row)) {
         const candidate = { delimiter, headerRowIndex: rowIndex, headers: row };
@@ -138,6 +175,11 @@ function findHeader(text) {
       rowIndex += 1;
       return rowIndex < HEADER_SCAN_LIMIT;
     });
+    if (startedAt) {
+      recordTiming(options, "CSV: scansione intestazione (" + delimiter + ")", startedAt, {
+        bytes: sample.length
+      });
+    }
   }
 
   return best;
@@ -276,7 +318,8 @@ function matchesRow(row, columns, query) {
   return true;
 }
 
-function makeRecord(row, originalHeaders, headers, columns, recordFieldColumns, extraFieldIndexes, datasetId, intern, cachedNormalise, options = {}, sourceFile = "", sourceRowNumber = 0) {
+function makeRecord(row, originalHeaders, headers, columns, recordFieldColumns, extraFieldIndexes, datasetId, intern, cachedNormalise, options = {}, sourceFile = "", sourceRowNumber = 0, sample = null) {
+  let stageStartedAt = sample ? nowMs() : 0;
   const id = readValue(row, columns.id);
   const fullAddress = readValue(row, columns.fullAddress);
   const record = { id, datasetId };
@@ -297,9 +340,11 @@ function makeRecord(row, originalHeaders, headers, columns, recordFieldColumns, 
   }
   record.openFiberDeclared2024 = readValue(row, columns.openFiberDeclared2024);
   record.networkColor2026Present = columns.networkColor2026 >= 0;
+  addSampleDuration(sample, "estrazione campi + interning", stageStartedAt);
 
   if (!record.id && !record.street && !record.city && !record.fullAddress) return null;
 
+  stageStartedAt = sample ? nowMs() : 0;
   const extraFields = [];
   for (const index of extraFieldIndexes) {
     const value = String(row[index] ?? "").trim();
@@ -314,7 +359,9 @@ function makeRecord(row, originalHeaders, headers, columns, recordFieldColumns, 
     record.sourceFile = sourceFile;
     record.sourceRowNumber = sourceRowNumber;
   }
+  addSampleDuration(sample, "estrazione campi extra", stageStartedAt);
 
+  stageStartedAt = sample ? nowMs() : 0;
   record.normalisedRegion = cachedNormalise(record.region);
   record.normalisedProvince = cachedNormalise(record.province);
   record.normalisedCity = cachedNormalise(record.city);
@@ -339,16 +386,47 @@ function makeRecord(row, originalHeaders, headers, columns, recordFieldColumns, 
     record.normalisedSuffix
   ];
   record.key = record.id ? "EGON:" + record.id : "ADDRESS:" + addressParts.join("|");
+  addSampleDuration(sample, "normalizzazione + chiave record", stageStartedAt);
   return record;
 }
 
 export function parseDataset(text, name = "dataset", forcedType = "", options = {}) {
-  const cleanText = String(text ?? "").replace(/^\uFEFF/, "");
-  const headerInfo = findHeader(cleanText);
-  if (!headerInfo) return null;
+  const totalStartedAt = Array.isArray(options.timings) ? nowMs() : 0;
+  const cleanStartedAt = totalStartedAt;
+  const cleanText = String(text ?? "").replace(/^\\uFEFF/, "");
+  if (cleanStartedAt) {
+    recordTiming(options, "CSV: pulizia testo iniziale", cleanStartedAt, { bytes: cleanText.length });
+  }
+
+  const headerInfo = findHeader(cleanText, options);
+  if (!headerInfo) {
+    if (totalStartedAt) recordTiming(options, "CSV: parsing totale", totalStartedAt, { reason: "intestazione non riconosciuta" });
+    return null;
+  }
+
   const collector = createDatasetRowCollector(name, forcedType, options, headerInfo);
+  const parseStartedAt = Array.isArray(options.timings) ? nowMs() : 0;
   parseDelimitedRows(cleanText, headerInfo.delimiter, collector.onRow);
-  return collector.finish();
+  const parseDurationMs = parseStartedAt ? nowMs() - parseStartedAt : 0;
+  if (parseStartedAt) {
+    recordTiming(options, "CSV: tokenizzazione + callback righe", parseStartedAt, {
+      bytes: cleanText.length
+    });
+    reportRowProfile(options, collector.getProfile(), parseDurationMs, name);
+  }
+
+  const finishStartedAt = Array.isArray(options.timings) ? nowMs() : 0;
+  const result = collector.finish();
+  if (finishStartedAt) {
+    recordTiming(options, "CSV: finalizzazione dataset", finishStartedAt, {
+      records: result?.records?.length || 0
+    });
+    recordTiming(options, "CSV: parsing totale", totalStartedAt, {
+      records: result?.records?.length || 0,
+      bytes: cleanText.length
+    });
+  }
+  return result;
 }
 
 function createDatasetRowCollector(name, forcedType, options, headerInfo) {
@@ -369,16 +447,37 @@ function createDatasetRowCollector(name, forcedType, options, headerInfo) {
   const records = [];
   const intern = createStringInterner();
   const cachedNormalise = createNormaliseCache();
+  const profile = Array.isArray(options.timings)
+    ? {
+        rows: 0,
+        dataRows: 0,
+        samples: 0,
+        callbackSampleMs: 0,
+        stageTimes: Object.create(null),
+        records: 0,
+        readerRows: 0,
+        filteredRows: 0,
+        invalidRows: 0
+      }
+    : null;
 
-  function onRow(row) {
+  function processRow(row, sample) {
     if (rowIndex < headerInfo.headerRowIndex) {
       rowIndex += 1;
       return;
     }
 
     if (!headerFound) {
-      originalHeaders = row.map((value) => String(value ?? "").replace(/^\uFEFF/, "").trim());
+      let startedAt = Array.isArray(options.timings) ? nowMs() : 0;
+      originalHeaders = row.map((value) => String(value ?? "").replace(/^\\uFEFF/, "").trim());
       headers = originalHeaders.map(headerKey);
+      if (startedAt) {
+        recordTiming(options, "CSV: normalizzazione intestazioni", startedAt, {
+          reason: originalHeaders.length.toLocaleString("it-IT") + " colonne"
+        });
+      }
+
+      startedAt = Array.isArray(options.timings) ? nowMs() : 0;
       columns = getColumns(headers);
       if (!columns) return;
       datasetId = inferDatasetType(headers, name, forcedType);
@@ -392,17 +491,35 @@ function createDatasetRowCollector(name, forcedType, options, headerInfo) {
           extraFieldIndexes.push(index);
         }
       }
+      if (startedAt) {
+        recordTiming(options, "CSV: mappatura colonne e dataset", startedAt, {
+          reason: recordFieldColumns.length.toLocaleString("it-IT") + " campi riconosciuti; "
+            + extraFieldIndexes.length.toLocaleString("it-IT") + " campi extra"
+        });
+      }
       headerFound = true;
       rowIndex += 1;
       return;
     }
 
+    if (profile) profile.dataRows += 1;
+    let stageStartedAt = sample ? nowMs() : 0;
     const fields = options.readerMode ? row : alignRow(row, headers, columns.id);
-    if (options.query && !matchesRow(fields, columns, options.query)) {
-      rowIndex += 1;
-      return;
+    addSampleDuration(sample, "allineamento riga", stageStartedAt);
+
+    if (options.query) {
+      stageStartedAt = sample ? nowMs() : 0;
+      const matches = matchesRow(fields, columns, options.query);
+      addSampleDuration(sample, "filtro query", stageStartedAt);
+      if (!matches) {
+        if (profile) profile.filteredRows += 1;
+        rowIndex += 1;
+        return;
+      }
     }
+
     if (options.readerMode) {
+      stageStartedAt = sample ? nowMs() : 0;
       if (!readerHeaders) {
         const egonIndex = fields.findIndex(isEgonValue);
         readerOffset = egonIndex >= 0 ? Math.max(0, egonIndex - columns.id) : 0;
@@ -438,7 +555,9 @@ function createDatasetRowCollector(name, forcedType, options, headerInfo) {
       for (let index = 0; index < readerColumns.length; index += 1) {
         readerColumns[index].push(fields[index] ?? "");
       }
+      addSampleDuration(sample, "materializzazione tabella Reader", stageStartedAt);
       readerRowCount += 1;
+      if (profile) profile.readerRows += 1;
       rowIndex += 1;
       return;
     }
@@ -455,14 +574,41 @@ function createDatasetRowCollector(name, forcedType, options, headerInfo) {
       cachedNormalise,
       options,
       name,
-      rowIndex + 1
+      rowIndex + 1,
+      sample
     );
-    if (record) records.push(record);
+    if (record) {
+      stageStartedAt = sample ? nowMs() : 0;
+      records.push(record);
+      addSampleDuration(sample, "inserimento record", stageStartedAt);
+      if (profile) profile.records += 1;
+    } else if (profile) {
+      profile.invalidRows += 1;
+    }
     rowIndex += 1;
+  }
+
+  function onRow(row) {
+    if (!profile) return processRow(row, null);
+    profile.rows += 1;
+    if (profile.rows % ROW_PROFILE_SAMPLE_INTERVAL !== 0) return processRow(row, null);
+
+    const sample = Object.create(null);
+    const startedAt = nowMs();
+    const result = processRow(row, sample);
+    profile.samples += 1;
+    profile.callbackSampleMs += Math.max(0, nowMs() - startedAt);
+    for (const [stage, durationMs] of Object.entries(sample)) {
+      profile.stageTimes[stage] = (profile.stageTimes[stage] || 0) + durationMs;
+    }
+    return result;
   }
 
   return {
     onRow,
+    getProfile() {
+      return profile;
+    },
     finish() {
       if (!headerFound) return null;
       const result = { id: datasetId, records, name };
@@ -602,7 +748,7 @@ function createStreamingDatasetParser(name, forcedType, options = {}) {
   let invalidHeader = false;
 
   function initialise() {
-    const headerInfo = findHeader(sample);
+    const headerInfo = findHeader(sample, options);
     if (!headerInfo) {
       invalidHeader = true;
       sample = "";
@@ -628,6 +774,9 @@ function createStreamingDatasetParser(name, forcedType, options = {}) {
       if (!rowParser && !invalidHeader) initialise();
       if (rowParser) rowParser.finish();
       return collector ? collector.finish() : null;
+    },
+    getProfile() {
+      return collector?.getProfile() || null;
     }
   };
 }
@@ -731,8 +880,11 @@ export function parseDatasetStream(streamHelper, name = "dataset", forcedType = 
             feedText(tail);
           }
 
+          const finalParseStartedAt = nowMs();
           const result = parser ? parser.finish() : null;
+          parseDuration += nowMs() - finalParseStartedAt;
           if (Array.isArray(options.timings)) {
+            reportRowProfile(options, parser?.getProfile(), parseDuration, name);
             recordTiming({ timings: options.timings, datasetKey: options.datasetKey }, "Decodifica CSV streaming", nowMs() - decodeDuration, { entry: name });
             recordTiming({ timings: options.timings, datasetKey: options.datasetKey }, "Parsing CSV streaming", nowMs() - parseDuration, { entry: name });
           }
