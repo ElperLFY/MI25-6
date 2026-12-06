@@ -14,11 +14,11 @@ function addSampleDuration(sample, stage, startedAt) {
 }
 
 function reportRowProfile(options, profile, parserDurationMs, name) {
-  if (!profile || !Array.isArray(options?.timings) || !profile.samples || !profile.rows) return;
+  if (!profile || !Array.isArray(options?.timings) || !profile.samples || !profile.dataRows) return;
 
-  const scale = profile.rows / profile.samples;
+  const scale = profile.dataRows / profile.samples;
   const details = "stima campionata: " + profile.samples.toLocaleString("it-IT")
-    + " campioni su " + profile.rows.toLocaleString("it-IT") + " righe; "
+    + " campioni su " + profile.dataRows.toLocaleString("it-IT") + " righe dati; "
     + profile.records.toLocaleString("it-IT") + " record creati; "
     + profile.filteredRows.toLocaleString("it-IT") + " righe filtrate";
   const addEstimate = (stage, durationMs) => {
@@ -590,7 +590,10 @@ function createDatasetRowCollector(name, forcedType, options, headerInfo) {
   function onRow(row) {
     if (!profile) return processRow(row, null);
     profile.rows += 1;
-    if (profile.rows % ROW_PROFILE_SAMPLE_INTERVAL !== 0) return processRow(row, null);
+    const isDataRow = headerFound && rowIndex > headerInfo.headerRowIndex;
+    const sampleThisRow = isDataRow
+      && (profile.dataRows + 1) % ROW_PROFILE_SAMPLE_INTERVAL === 0;
+    if (!sampleThisRow) return processRow(row, null);
 
     const sample = Object.create(null);
     const startedAt = nowMs();
