@@ -244,8 +244,10 @@ function createStringInterner() {
   const values = new Map();
   return (value) => {
     const text = String(value ?? "");
-    if (!values.has(text)) values.set(text, text);
-    return values.get(text);
+    const cached = values.get(text);
+    if (cached !== undefined) return cached;
+    values.set(text, text);
+    return text;
   };
 }
 
@@ -270,8 +272,11 @@ function createNormaliseCache() {
   const values = new Map();
   return (value) => {
     const text = String(value ?? "");
-    if (!values.has(text)) values.set(text, normalise(text));
-    return values.get(text);
+    const cached = values.get(text);
+    if (cached !== undefined) return cached;
+    const result = normalise(text);
+    values.set(text, result);
+    return result;
   };
 }
 
@@ -376,17 +381,23 @@ function makeRecord(row, originalHeaders, headers, columns, recordFieldColumns, 
     ? cachedNormalise(record.number + " " + record.suffix)
     : record.normalisedNumber;
 
-  const addressParts = [
-    record.normalisedRegion,
-    record.normalisedProvince,
-    record.normalisedCity,
-    cachedNormalise(record.district),
-    record.normalisedStreet,
-    record.normalisedFullAddress,
-    record.normalisedNumber,
-    record.normalisedSuffix
-  ];
-  record.key = record.id ? "EGON:" + record.id : "ADDRESS:" + addressParts.join("|");
+  if (record.id) {
+    // EGON is the canonical identity when available. Do not construct the
+    // fallback address key for the millions of records that already have one.
+    record.key = "EGON:" + record.id;
+  } else {
+    const addressParts = [
+      record.normalisedRegion,
+      record.normalisedProvince,
+      record.normalisedCity,
+      cachedNormalise(record.district),
+      record.normalisedStreet,
+      record.normalisedFullAddress,
+      record.normalisedNumber,
+      record.normalisedSuffix
+    ];
+    record.key = "ADDRESS:" + addressParts.join("|");
+  }
   addSampleDuration(sample, "normalizzazione + chiave record", stageStartedAt);
   return record;
 }
