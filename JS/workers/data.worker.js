@@ -24,6 +24,7 @@ const store = {
   readerRecords: [],
   readerTable: null,
   readerGeneration: 0,
+  loadGeneration: 0,
   suggestionCache: new Map(),
   cityIndex: null
 };
@@ -151,6 +152,7 @@ async function dispatch(type, payload = {}) {
       const workerLoadStartedAt = nowMs();
       const region = String(payload.region || "").trim();
       if (store.region !== region) {
+        store.loadGeneration += 1;
         store.readerGeneration += 1;
         store.readerDataset = "";
         store.readerRecords = [];
@@ -177,10 +179,15 @@ async function dispatch(type, payload = {}) {
         delete store.automatic.extraAvailable.fixedSurvey2021;
       }
 
+      const loadGeneration = store.loadGeneration;
       const loaded = await loadRegionalData(region, {
         ...payload.options,
+        shouldCancel: () => loadGeneration !== store.loadGeneration,
         baseUrl: payload.baseUrl || self.__MI25_BASE_URL || self.location.href
       });
+      if (loadGeneration !== store.loadGeneration || store.region !== region) {
+        return { cancelled: true, counts: getCounts(), extraErrors: {}, hasPi1gArchive: getCounts().pi1gAvailable, timings: loaded.timings || null };
+      }
       if (payload.options?.loadGeneral !== false) store.automatic.general = loaded.general || [];
       if (payload.options?.loadPi1g !== false) store.automatic.pi1g = loaded.pi1g || [];
       if (payload.options?.loadPi1g !== false) store.automatic.pi1gAvailable = loaded.hasPi1gArchive === true;
@@ -197,8 +204,9 @@ async function dispatch(type, payload = {}) {
         && payload.options.loadExtras.length > 0
         && store.cityIndex instanceof Map;
       if (additionalExtrasOnly) {
+        const merged = mergedDatasets();
         for (const key of payload.options.loadExtras) {
-          addCityIndexRecords(store.cityIndex, store.automatic.extra[key] || [], key);
+          addCityIndexRecords(store.cityIndex, merged.extra[key] || [], key);
         }
       } else {
         rebuildCityIndex();
@@ -288,6 +296,7 @@ async function dispatch(type, payload = {}) {
       return true;
 
     case "CLEAR_ARCHIVE_CACHE": {
+      store.loadGeneration += 1;
       store.readerGeneration += 1;
       store.readerDataset = "";
       store.readerRecords = [];

@@ -3,7 +3,8 @@ import { DATASET_DEFINITIONS, EXTRA_DATASET_KEYS, normalise } from "../data/inde
 export function createSearchController({
   $, state, searchRecords, cityIsKnown, parseUploadedFiles, clearManualDatasets,
   renderResults, setAutomaticStatus, setFileMessages, scheduleSuggestions,
-  suggestionValues, closeSuggestions = () => {}, loadSelectedRegion, loadCsvReaderDataset
+  suggestionValues, closeSuggestions = () => {}, loadSelectedRegion, loadCsvReaderDataset,
+  waitForRegionalExtras = () => Promise.resolve(true)
 }) {
 function hasRecords() {
   if (state.generalCount || state.pi1gCount) return true;
@@ -36,8 +37,13 @@ async function runSearch(event) {
   }
 
   $("search-button").disabled = true;
-  $("data-status").textContent = "Ricerca indirizzo nel Web Worker…";
   try {
+    if (query.region && state.loadedRegion === $("region").value.trim()) {
+      $("data-status").textContent = "Completo il caricamento dei dataset della Regione prima della ricerca…";
+      await waitForRegionalExtras();
+      if (token !== state.searchToken) return;
+    }
+    $("data-status").textContent = "Ricerca indirizzo nel Web Worker…";
     const results = await searchRecords(query);
     if (token !== state.searchToken) return;
     const knownCity = results.length ? true : await cityIsKnown($("city").value, $("region").value);

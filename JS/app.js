@@ -5,15 +5,15 @@ import {
   cityIsKnown, clearArchiveCache, clearManualDatasets, findCityRecord,
   getCsvReaderPage, getSuggestions, loadCsvReaderDataset as requestCsvReaderDataset,
   loadRegionalData, parseUploadedFiles, releaseCsvReader, searchRecords
-} from "./services/data-client.js?v=1.3.3";
+} from "./services/data-client.js?v=1.3.4";
 import { createResultsRenderer } from "./ui/results.js?v=1.3.1";
 import { createCsvReaderController } from "./controllers/csv-reader.js?v=1.3.1";
 
 import { LegacyClient } from "./legacy.js?v=1.3.1";
 import { createLegacyController } from "./controllers/legacy-controller.js?v=1.3.1";
 import { createAutocompleteController } from "./controllers/autocomplete.js";
-import { createRegionDataController } from "./controllers/region-data.js?v=1.3.3";
-import { createSearchController } from "./controllers/search.js";
+import { createRegionDataController } from "./controllers/region-data.js?v=1.3.4";
+import { createSearchController } from "./controllers/search.js?v=1.3.4";
 
 const $ = (id) => document.getElementById(id);
 const legacyClient = new LegacyClient();
@@ -294,13 +294,14 @@ const setAutomaticStatus = regionData.setAutomaticStatus;
 const loadSelectedRegion = regionData.loadSelectedRegion;
 const refreshAutomaticArchives = regionData.refreshAutomaticArchives;
 const loadAdditionalDataset = regionData.loadAdditionalDataset;
-const loadProximityDatasets = regionData.loadProximityDatasets;
+const waitForProximityLoad = regionData.waitForProximityLoad;
 const syncDeferredDatasetControl = regionData.syncDeferredDatasetControl;
 const searchController = createSearchController({
   $, state, searchRecords, cityIsKnown, parseUploadedFiles, clearManualDatasets,
   renderResults, setAutomaticStatus, setFileMessages, scheduleSuggestions,
   suggestionValues, closeSuggestions: autocomplete.closeSuggestions,
-  loadSelectedRegion, loadCsvReaderDataset
+  loadSelectedRegion, loadCsvReaderDataset,
+  waitForRegionalExtras: waitForProximityLoad
 });
 const runSearch = searchController.runSearch;
 const clearSearch = searchController.clearSearch;
@@ -332,9 +333,6 @@ function bindEvents() {
   });
   $("load-2021-dataset").addEventListener("click", () => {
     void loadAdditionalDataset();
-  });
-  $("load-proximity-datasets").addEventListener("click", () => {
-    void loadProximityDatasets();
   });
   $("refresh-data-cache").addEventListener("click", refreshAutomaticArchives);
   $("theme-toggle").addEventListener("click", () => {

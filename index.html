@@ -61,13 +61,6 @@
           <p class="mode-help" id="mode-help">Scegli uno strumento. Per capire a cosa serve, apri la descrizione.</p>
           <div class="deferred-dataset-control">
             <div class="deferred-dataset-copy">
-              <strong>Dati di prossimità 2025</strong>
-              <p id="load-proximity-datasets-status" class="hint">Archivi opzionali: vengono caricati solo quando ti servono, così la ricerca iniziale è più rapida.</p>
-            </div>
-            <button type="button" class="button button-secondary" id="load-proximity-datasets" disabled>Carica dati di prossimità</button>
-          </div>
-          <div class="deferred-dataset-control">
-            <div class="deferred-dataset-copy">
               <strong>Mappatura reti fisse 2021</strong>
               <p id="load-2021-dataset-status" class="hint">Archivio storico più pesante: aggiungilo alla ricerca solo quando ti serve.</p>
             </div>
@@ -94,7 +87,7 @@
                 <p><strong>Aggiorna archivi</strong> elimina le copie locali dei dati automatici gestite da MI25-6. Se hai scelto una Regione, il sito scarica di nuovo gli archivi attualmente pubblicati per quella Regione, i file che hai caricato manualmente non vengono toccati. Non è in grado di eliminare la cache generale del browser né i dati del servizio Legacy.</p>
               </div>
               <div class="description-panel" id="description-panel-proximity" role="tabpanel" aria-labelledby="description-tab-proximity" data-description-panel="proximity" hidden>
-                <p><strong>Dati di prossimità 2025</strong> contiene due archivi aggiuntivi: la verifica dei civici di prossimità 2024 e la consultazione pubblica 2025. Non sono necessari per la ricerca ordinaria e vengono caricati soltanto quando premi «Carica dati di prossimità». In questo modo la ricerca generale può diventare pronta più rapidamente; una volta caricati, i record partecipano alle ricerche successive.</p>
+                <p><strong>Dati di prossimità 2025</strong> contiene due archivi aggiuntivi: la verifica dei civici di prossimità 2024 e la consultazione pubblica 2025. Dopo aver caricato la mappatura generale e l’Allegato A PI1G, MI25-6 li elabora automaticamente in background. La ricerca può essere preparata subito, ma se invii una ricerca prima del completamento, MI25-6 attende che anche questi archivi siano pronti, così i risultati non omettono civici di prossimità.</p>
               </div>
               <div class="description-panel" id="description-panel-2021" role="tabpanel" aria-labelledby="description-tab-2021" data-description-panel="fixed-survey-2021" hidden>
                 <p><strong>Mappatura reti fisse 2021</strong> aggiunge alla ricerca i dati storici della sola Regione selezionata. Il file viene scaricato soltanto quando ci clicchi sopra, e anche perché è inutile data la presenza di "Legacy". Quando il civico è presente, nella scheda del risultato puoi trovare operatore, tecnologia, anno di copertura e velocità indicati dalla fonte. È indipendente da Legacy.</p>
@@ -322,7 +315,7 @@
     <button type="button" class="dev-mode-toggle" id="dev-mode-toggle" title="Attiva modalità sviluppatore" aria-label="Attiva modalità sviluppatore" aria-pressed="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"></path><path d="m19.4 13.5 1.1.8-1.2 2.1-1.3-.5a7.8 7.8 0 0 1-1.5.9l-.2 1.4h-2.5l-.3-1.4a7.8 7.8 0 0 1-1.6-.9l-1.3.5-1.2-2.1 1.1-.8a7.3 7.3 0 0 1 0-1.8l-1.1-.8 1.2-2.1 1.3.5a7.8 7.8 0 0 1 1.6-.9l.3-1.4h2.5l.2 1.4a7.8 7.8 0 0 1 1.5.9l1.3-.5 1.2 2.1-1.1.8a7.3 7.3 0 0 1 0 1.8Z"></path></svg>
     </button>
-    <button type="button" class="build-tag" id="build-tag" title="Apri il changelog">Patch 1.3.3</button>
+    <button type="button" class="build-tag" id="build-tag" title="Apri il changelog">Patch 1.3.4</button>
   </footer>
 
   <dialog class="info-dialog" id="info-dialog" aria-labelledby="dialog-title">
@@ -336,7 +329,7 @@
           <h3 id="faq-data-title">Dati e aggiornamenti</h3>
   <details>
             <summary>Come vengono caricati i dati della mia Regione?</summary>
-            <p>Selezionando una Regione vengono caricati la mappatura generale 2025 e l’Allegato A PI1G (quando contiene record per quella Regione). I due archivi di prossimità e la mappatura 2021 sono opzionali: vengono aggiunti alla ricerca soltanto quando premi il rispettivo pulsante nelle Opzioni Avanzate. Così la ricerca ordinaria può essere pronta senza attendere la decompressione e l’elaborazione degli archivi aggiuntivi.</p>
+            <p>Selezionando una Regione vengono caricati prima la mappatura generale 2025 e l’Allegato A PI1G; subito dopo, i due archivi di prossimità 2025 vengono elaborati automaticamente in background. Puoi iniziare a compilare i campi mentre questa seconda fase procede. Se invii la ricerca prima che sia terminata, MI25-6 attende il completamento per includere anche i civici di prossimità. La mappatura 2021 resta separata e viene aggiunta soltanto quando la richiedi.</p>
             <p>Gli archivi automatici sono memorizzati localmente per ridurre download e parsing ripetuti. Quando cambia la versione dichiarata nel manifest dei dataset, MI25-6 usa una nuova chiave di cache e recupera l’archivio aggiornato; non è necessario attendere i 30 giorni né premere «Aggiorna archivi». I dettagli tecnici sono descritti nel Tutorial.</p>
           </details>
   <details>
@@ -453,10 +446,15 @@
         </section>
       </div>
       <div id="changelog-content" hidden>
+        <p class="hint">Patch 1.3.4 · caricamento progressivo automatico</p>
+        <ul>
+          <li>La mappatura generale e PI1G vengono rese disponibili per prime; i due archivi di prossimità 2025 vengono poi caricati automaticamente in background per la Regione scelta.</li>
+          <li>Le ricerche attendono il completamento della seconda fase, così i risultati includono anche i dati di prossimità senza richiedere un pulsante aggiuntivo.</li>
+          <li>L’indice dei Comuni viene aggiornato in modo incrementale per gli archivi caricati in background.</li>
+        </ul>
         <p class="hint">Patch 1.3.3 · caricamento differito dei dati opzionali</p>
         <ul>
-          <li>I due archivi di prossimità 2025 non vengono più elaborati durante il caricamento iniziale: si aggiungono alla ricerca soltanto su richiesta.</li>
-          <li>L’indice dei Comuni viene aggiornato in modo incrementale quando si caricano archivi opzionali, evitando di ricostruire l’indice generale.</li>
+          <li>Esperimento iniziale con caricamento su richiesta dei due archivi di prossimità; sostituito dalla sequenza automatica in background introdotta nella Patch 1.3.4.</li>
           <li>Aggiornate le versioni dei moduli per evitare che il browser riutilizzi file JavaScript precedenti dalla cache.</li>
         </ul>
         <p class="hint">Patch 1.3.2 · chiarezza sugli aggiornamenti dei dati</p>
@@ -518,6 +516,6 @@
     </div>
   </dialog>
 
-  <script type="module" src="./JS/app.js?v=1.3.3"></script>
+  <script type="module" src="./JS/app.js?v=1.3.4"></script>
 </body>
 </html>
