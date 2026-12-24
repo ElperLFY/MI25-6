@@ -850,8 +850,10 @@ export function parseDatasetStream(streamHelper, name = "dataset", forcedType = 
       const decodeStartedAt = nowMs();
       try {
         const utf8 = new TextDecoder("utf-8", { fatal: true });
-        const decoded = utf8.decode(sample);
-        decoder = new TextDecoder("utf-8");
+        // The sample may end halfway through a UTF-8 character. Keep the
+        // decoder's pending bytes for the next chunk.
+        const decoded = utf8.decode(sample, { stream: true });
+        decoder = utf8;
         decodeDuration += nowMs() - decodeStartedAt;
         parser = createStreamingDatasetParser(name, forcedType, options);
         feedText(decoded);
@@ -903,7 +905,7 @@ export function parseDatasetStream(streamHelper, name = "dataset", forcedType = 
             throw error;
           }
           if (!decoder) initialiseDecoder();
-          else {
+          if (decoder) {
             const decodeStartedAt = nowMs();
             const tail = decoder.decode();
             decodeDuration += nowMs() - decodeStartedAt;

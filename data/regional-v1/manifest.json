@@ -1,0 +1,97 @@
+{
+  "formatVersion": 1,
+  "datasets": {
+    "proximity2025": {
+      "dataVersion": "2026-11-20.1",
+      "sourceSha256": "8acaecb4f53fe3eafc6367a93932f24bcf9a8d04c8731dffeeec23d732b2c920",
+      "regions": {
+        "campania": {
+          "path": "data/regional-v1/proximity2025/campania.zip",
+          "rows": 17183
+        },
+        "emilia-romagna": {
+          "path": "data/regional-v1/proximity2025/emilia-romagna.zip",
+          "rows": 11145
+        },
+        "friuli-venezia-giulia": {
+          "path": "data/regional-v1/proximity2025/friuli-venezia-giulia.zip",
+          "rows": 1379
+        },
+        "lazio": {
+          "path": "data/regional-v1/proximity2025/lazio.zip",
+          "rows": 24125
+        },
+        "lombardia": {
+          "path": "data/regional-v1/proximity2025/lombardia.zip",
+          "rows": 25685
+        },
+        "puglia": {
+          "path": "data/regional-v1/proximity2025/puglia.zip",
+          "rows": 7615
+        },
+        "sicilia": {
+          "path": "data/regional-v1/proximity2025/sicilia.zip",
+          "rows": 19968
+        },
+        "toscana": {
+          "path": "data/regional-v1/proximity2025/toscana.zip",
+          "rows": 19633
+        },
+        "veneto": {
+          "path": "data/regional-v1/proximity2025/veneto.zip",
+          "rows": 10441
+        }
+      }
+    },
+    "privateProximity2025": {
+      "dataVersion": "2026-11-20.1",
+      "sourceSha256": "7586c31a4c169c8cd306905dd4cc886b01481025ef23bf72e8c5b9aa1808fe88",
+      "regions": {
+        "abruzzo": {
+          "path": "data/regional-v1/privateProximity2025/abruzzo.zip",
+          "rows": 4968
+        },
+        "basilicata": {
+          "path": "data/regional-v1/privateProximity2025/basilicata.zip",
+          "rows": 2462
+        },
+        "calabria": {
+          "path": "data/regional-v1/privateProximity2025/calabria.zip",
+          "rows": 8732
+        },
+        "liguria": {
+          "path": "data/regional-v1/privateProximity2025/liguria.zip",
+          "rows": 3459
+        },
+        "marche": {
+          "path": "data/regional-v1/privateProximity2025/marche.zip",
+          "rows": 3925
+        },
+        "molise": {
+          "path": "data/regional-v1/privateProximity2025/molise.zip",
+          "rows": 522
+        },
+        "piemonte": {
+          "path": "data/regional-v1/privateProximity2025/piemonte.zip",
+          "rows": 8694
+        },
+        "sardegna": {
+          "path": "data/regional-v1/privateProximity2025/sardegna.zip",
+          "rows": 10841
+        },
+        "trentino-alto-adige": {
+          "path": "data/regional-v1/privateProximity2025/trentino-alto-adige.zip",
+          "rows": 1377
+        },
+        "umbria": {
+          "path": "data/regional-v1/privateProximity2025/umbria.zip",
+          "rows": 4027
+        },
+        "valle-d-aosta": {
+          "path": "data/regional-v1/privateProximity2025/valle-d-aosta.zip",
+          "rows": 515
+        }
+      }
+    }
+  }
+}

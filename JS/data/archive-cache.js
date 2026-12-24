@@ -1,8 +1,9 @@
 const archiveBytesCache = new Map();
 const ARCHIVE_CACHE_DB_NAME = "mi25-6-archive-cache";
-const ARCHIVE_CACHE_DB_VERSION = 2;
+const ARCHIVE_CACHE_DB_VERSION = 3;
 const ARCHIVE_CACHE_STORE = "archives";
 const PARSED_DATASET_CACHE_STORE = "parsed-datasets";
+const PARSED_METADATA_STORE = "parsed-metadata";
 const ARCHIVE_CACHE_FORMAT_VERSION = 1;
 const PARSED_DATASET_CACHE_VERSION = 2;
 const PARSED_DATASET_CACHE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
@@ -41,10 +42,16 @@ function openArchiveCacheDatabase() {
       let request;
       try { request = indexedDB.open(ARCHIVE_CACHE_DB_NAME, ARCHIVE_CACHE_DB_VERSION); }
       catch { resolve(null); return; }
-      request.onupgradeneeded = () => {
+      request.onupgradeneeded = (event) => {
         const database = request.result;
         if (!database.objectStoreNames.contains(ARCHIVE_CACHE_STORE)) database.createObjectStore(ARCHIVE_CACHE_STORE, { keyPath: "key" });
         if (!database.objectStoreNames.contains(PARSED_DATASET_CACHE_STORE)) database.createObjectStore(PARSED_DATASET_CACHE_STORE, { keyPath: "key" });
+        if (!database.objectStoreNames.contains(PARSED_METADATA_STORE)) database.createObjectStore(PARSED_METADATA_STORE, { keyPath: "key" });
+        // Old parsed entries have no separate size metadata. Discard only
+        // this disposable cache on upgrade. Original archives remain intact.
+        if (event.oldVersion > 0 && event.oldVersion < 3) {
+          request.transaction.objectStore(PARSED_DATASET_CACHE_STORE).clear();
+        }
       };
       request.onsuccess = () => {
         const database = request.result;
@@ -156,8 +163,9 @@ export async function putParsedDatasetCache(path, region, dataset, entryName, pa
   if (options.readerMode || options.includeSourceFields || options.query
     || !parsed || !Array.isArray(parsed.records) || !parsed.records.length) return false;
 
-  const estimatedBytes = parsed.records.length * PARSED_DATASET_CACHE_ESTIMATED_RECORD_BYTES;
-  if (parsed.records.length > PARSED_DATASET_CACHE_MAX_RECORDS || estimatedBytes > PARSED_DATASET_CACHE_MAX_BYTES) {
+  const recordCount = options.cachedRecordCount ?? parsed.records.length;
+  const estimatedBytes = recordCount * PARSED_DATASET_CACHE_ESTIMATED_RECORD_BYTES;
+  if (recordCount > PARSED_DATASET_CACHE_MAX_RECORDS || estimatedBytes > PARSED_DATASET_CACHE_MAX_BYTES) {
     recordCacheTiming(options, "Cache dati parsati", nowMs(), {
       source: "non memorizzato",
       records: parsed.records.length,
@@ -173,9 +181,10 @@ export async function putParsedDatasetCache(path, region, dataset, entryName, pa
 
   return new Promise((resolve) => {
     try {
-      const transaction = database.transaction(PARSED_DATASET_CACHE_STORE, "readwrite");
+      const transaction = database.transaction([PARSED_DATASET_CACHE_STORE, PARSED_METADATA_STORE], "readwrite");
       const store = transaction.objectStore(PARSED_DATASET_CACHE_STORE);
-      const request = store.getAll();
+      const metadata = transaction.objectStore(PARSED_METADATA_STORE);
+      const request = metadata.getAll();
       request.onsuccess = () => {
         if (generation !== parsedDatasetCacheGeneration) {
           try { transaction.abort(); } catch {}
@@ -193,6 +202,7 @@ export async function putParsedDatasetCache(path, region, dataset, entryName, pa
           if (totalBytes <= PARSED_DATASET_CACHE_TOTAL_LIMIT_BYTES) break;
           if (entry.key === key) continue;
           store.delete(entry.key);
+          metadata.delete(entry.key);
           totalBytes -= Number(entry.estimatedBytes) || 0;
         }
 
@@ -202,6 +212,7 @@ export async function putParsedDatasetCache(path, region, dataset, entryName, pa
           estimatedBytes,
           dataset: parsed
         });
+        metadata.put({ key, cachedAt: Date.now(), estimatedBytes });
       };
       request.onerror = () => {
         try { transaction.abort(); } catch {}
@@ -346,9 +357,10 @@ export async function clearArchiveCache() {
   }
   return new Promise((resolve) => {
     try {
-      const transaction = database.transaction([ARCHIVE_CACHE_STORE, PARSED_DATASET_CACHE_STORE], "readwrite");
+      const transaction = database.transaction([ARCHIVE_CACHE_STORE, PARSED_DATASET_CACHE_STORE, PARSED_METADATA_STORE], "readwrite");
       transaction.objectStore(ARCHIVE_CACHE_STORE).clear();
       transaction.objectStore(PARSED_DATASET_CACHE_STORE).clear();
+      transaction.objectStore(PARSED_METADATA_STORE).clear();
       transaction.oncomplete = () => resolve({
         memoryCleared: true,
         persistentAvailable: true,

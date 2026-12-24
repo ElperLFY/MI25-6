@@ -1,15 +1,37 @@
 import { DATASET_DEFINITIONS, EXTRA_DATASET_KEYS } from "../datasets.js?v=1.3.1";
 import { normalise } from "./normalization.js";
-import { decodeBuffer, headerKey, parseDataset, parseDatasetStream } from "./csv-parser.js?v=1.3.4";
+import { decodeBuffer, headerKey, parseDataset, parseDatasetStream } from "./csv-parser.js?v=1.3.5";
 import {
   getArchiveBytes,
   getParsedDatasetCache,
   putParsedDatasetCache
-} from "./archive-cache.js?v=1.3.4";
+} from "./archive-cache.js?v=1.3.5";
 import { measureAsync, measureSync, nowMs, recordTiming } from "./diagnostics.js";
 
 const DATA_MANIFEST_URL = "data/manifest.json?v=1.3.1";
 let dataManifestPromise = null;
+let regionalManifestPromise = null;
+
+async function getRegionalArchivePath(key, region, options) {
+  if (!["proximity2025", "privateProximity2025"].includes(key)) return null;
+  const url = options.baseUrl
+    ? new URL("data/regional-v1/manifest.json", options.baseUrl).href
+    : "data/regional-v1/manifest.json";
+  if (!regionalManifestPromise) {
+    regionalManifestPromise = fetch(url, { cache: "no-cache" })
+      .then((response) => response.ok ? response.json() : null)
+      .catch(() => null);
+  }
+  const manifest = await regionalManifestPromise;
+  const dataset = manifest?.datasets?.[key];
+  if (manifest?.formatVersion !== 1 || !dataset?.regions
+    || dataset.dataVersion !== await getDatasetVersion(key, options.baseUrl)) return null;
+  const slug = regionSlug(region);
+  const entry = dataset.regions[slug];
+  if (!entry) return { empty: true };
+  const path = "data/regional-v1/" + key + "/" + slug + ".zip";
+  return entry.path === path ? { path } : null;
+}
 
 async function getDatasetVersion(datasetKey, baseUrl = "") {
   if (!dataManifestPromise) {
@@ -167,7 +189,7 @@ async function readArchiveEntries(archive, name, forcedType, region, budget, dep
     }
 
     const cachePath = options.cacheArchivePath || name;
-    const cachedDataset = await getParsedDatasetCache(
+    const cachedDataset = options.cacheArchiveBundle ? null : await getParsedDatasetCache(
       cachePath, region, archiveType, entry.name, options
     );
     if (cachedDataset) {
@@ -206,7 +228,9 @@ async function readArchiveEntries(archive, name, forcedType, region, budget, dep
     }
     if (dataset) {
       parsed.push(dataset);
-      void putParsedDatasetCache(cachePath, region, dataset.id, entry.name, dataset, options).catch(() => {});
+      if (!options.cacheArchiveBundle) {
+        void putParsedDatasetCache(cachePath, region, dataset.id, entry.name, dataset, options).catch(() => {});
+      }
     }
   }
 
@@ -231,6 +255,13 @@ async function fetchArchive(paths, forcedType = "", region = "", options = {}) {
   let lastError = null;
   for (const path of paths) {
     try {
+      const bundleKey = "__archive_bundle_v1__";
+      const cached = await getParsedDatasetCache(path, region, forcedType, bundleKey, versionedOptions);
+      if (options.shouldCancel?.()) throw new DOMException("Caricamento annullato.", "AbortError");
+      if (cached && Array.isArray(cached.records)
+        && cached.records.every((dataset) => DATASET_DEFINITIONS[dataset?.id] && Array.isArray(dataset.records))) {
+        return cached.records;
+      }
       const buffer = await measureAsync(
         versionedOptions,
         "Lettura archivio (cache/rete)",
@@ -238,10 +269,17 @@ async function fetchArchive(paths, forcedType = "", region = "", options = {}) {
         { path, dataVersion }
       );
       if (!buffer) continue;
-      return await readArchiveBuffer(buffer, path, forcedType, region, {
+      const parsed = await readArchiveBuffer(buffer, path, forcedType, region, {
         ...versionedOptions,
-        cacheArchivePath: path
+        cacheArchivePath: path,
+        cacheArchiveBundle: true
       });
+      if (options.shouldCancel?.()) throw new DOMException("Caricamento annullato.", "AbortError");
+      const cachedRecordCount = parsed.reduce((sum, dataset) => sum + dataset.records.length, 0);
+      void putParsedDatasetCache(path, region, forcedType, bundleKey, { records: parsed }, {
+        ...versionedOptions, cachedRecordCount
+      }).catch(() => {});
+      return parsed;
     } catch (error) {
       if (options.shouldCancel?.() || error?.name === "AbortError") throw error;
       lastError = error;
@@ -300,6 +338,24 @@ function collectDatasets(parsed, options = {}, region = "") {
 async function readOptionalRegionalDataset(key, region, options = {}) {
   const definition = DATASET_DEFINITIONS[key];
   const slug = regionSlug(region);
+  const regional = await getRegionalArchivePath(key, region, options);
+  if (regional?.empty) return {
+    records: options.readerMode ? emptyReaderTable(region) : [],
+    available: true
+  };
+  if (regional?.path) {
+    try {
+      const parsed = await fetchArchive([regional.path], key, region, options);
+      if (parsed) {
+        const groups = collectDatasets(parsed, options, region);
+        const records = groups[key] || (options.readerMode ? emptyReaderTable(region) : []);
+        return { records: options.readerMode ? records : recordsForRegion(records, region), available: true };
+      }
+    } catch (error) {
+      if (options.shouldCancel?.() || error?.name === "AbortError") throw error;
+      // Fall back to the original nationwide archive if a regional file fails.
+    }
+  }
   const uploadedRegionalFile = key === "fixedSurvey2021"
     ? FIXED_SURVEY_2021_FILES[region]
     : "";
