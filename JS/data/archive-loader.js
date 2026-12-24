@@ -1,11 +1,11 @@
 import { DATASET_DEFINITIONS, EXTRA_DATASET_KEYS } from "../datasets.js?v=1.3.1";
 import { normalise } from "./normalization.js";
-import { decodeBuffer, headerKey, parseDataset, parseDatasetStream } from "./csv-parser.js?v=1.3.5";
+import { decodeBuffer, headerKey, parseDataset, parseDatasetStream } from "./csv-parser.js?v=1.3.6";
 import {
   getArchiveBytes,
   getParsedDatasetCache,
   putParsedDatasetCache
-} from "./archive-cache.js?v=1.3.5";
+} from "./archive-cache.js?v=1.3.6";
 import { measureAsync, measureSync, nowMs, recordTiming } from "./diagnostics.js";
 
 const DATA_MANIFEST_URL = "data/manifest.json?v=1.3.1";

@@ -43,6 +43,19 @@ export function addCityIndexRecords(index, records, datasetKey) {
   return index;
 }
 
+export function replaceCityIndexRecords(index, records, datasetKey) {
+  if (!(index instanceof Map) || !Array.isArray(records)) return index;
+  for (const [city, bucket] of index) {
+    if (datasetKey === "general2025") bucket.general = [];
+    else if (datasetKey === "pi1g2025") bucket.pi1g = [];
+    else delete bucket.extra[datasetKey];
+    if (!bucket.general.length && !bucket.pi1g.length && !Object.keys(bucket.extra).length) {
+      index.delete(city);
+    }
+  }
+  return addCityIndexRecords(index, records, datasetKey);
+}
+
 export function buildCityIndex(general, pi1g, extra = {}) {
   const index = new Map();
   addCityIndexRecords(index, general, "general2025");

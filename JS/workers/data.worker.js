@@ -1,8 +1,9 @@
 import "../../vendor/jszip.min.js";
 import { nowMs, recordTiming } from "../data/diagnostics.js";
 import { getReaderPage } from "../data/reader-table.js?v=1.3.1";
+import { appendRecordsInBatches } from "../data/record-batches.js";
 import {
-  addCityIndexRecords,
+  replaceCityIndexRecords,
   buildCityIndex,
   cityIsKnown,
   clearArchiveCache,
@@ -13,7 +14,7 @@ import {
   searchRecords,
   DATASET_DEFINITIONS,
   EXTRA_DATASET_KEYS
-} from "../data/index.js?v=1.3.5";
+} from "../data/index.js?v=1.3.6";
 
 const emptyExtra = () => Object.fromEntries(EXTRA_DATASET_KEYS.map((key) => [key, []]));
 const store = {
@@ -206,7 +207,7 @@ async function dispatch(type, payload = {}) {
       if (additionalExtrasOnly) {
         const merged = mergedDatasets();
         for (const key of payload.options.loadExtras) {
-          addCityIndexRecords(store.cityIndex, merged.extra[key] || [], key);
+          replaceCityIndexRecords(store.cityIndex, merged.extra[key] || [], key);
         }
       } else {
         rebuildCityIndex();
@@ -255,9 +256,9 @@ async function dispatch(type, payload = {}) {
     case "PARSE_UPLOAD": {
       const imported = await parseUploadedFiles(payload.files || [], payload.options || {});
       for (const [key, records] of Object.entries(imported.datasets)) {
-        if (key === "general2025") store.manual.general.push(...records);
-        else if (key === "pi1g2025") store.manual.pi1g.push(...records);
-        else if (EXTRA_DATASET_KEYS.includes(key)) store.manual.extra[key].push(...records);
+        if (key === "general2025") appendRecordsInBatches(store.manual.general, records);
+        else if (key === "pi1g2025") appendRecordsInBatches(store.manual.pi1g, records);
+        else if (EXTRA_DATASET_KEYS.includes(key)) appendRecordsInBatches(store.manual.extra[key], records);
       }
       store.suggestionCache.clear();
       rebuildCityIndex();
